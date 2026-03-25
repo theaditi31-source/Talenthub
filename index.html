@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>TalentHub</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+
+  <style>
+    body {
+      margin: 0;
+      font-family: Arial, sans-serif;
+      background: #0f172a;
+      color: white;
+    }
+
+    .topbar {
+      display: flex;
+      justify-content: space-between;
+      padding: 14px;
+      background: #020617;
+      border-bottom: 1px solid #1e293b;
+    }
+
+    .earn {
+      color: #22c55e;
+      font-weight: bold;
+    }
+
+    .container {
+      padding: 14px;
+      margin-bottom: 80px;
+    }
+
+    .card {
+      background: #020617;
+      border: 1px solid #1e293b;
+      border-radius: 12px;
+      padding: 12px;
+      margin-bottom: 12px;
+    }
+
+    .job-title {
+      font-weight: bold;
+      font-size: 16px;
+    }
+
+    .company {
+      opacity: 0.8;
+      font-size: 14px;
+    }
+
+    button {
+      margin-top: 10px;
+      padding: 8px;
+      border-radius: 6px;
+      border: none;
+      background: #22c55e;
+      color: black;
+      cursor: pointer;
+    }
+
+    input, textarea {
+      width: 100%;
+      padding: 8px;
+      margin-top: 8px;
+      background: #020617;
+      border: 1px solid #1e293b;
+      color: white;
+      border-radius: 6px;
+    }
+
+    .nav {
+      position: fixed;
+      bottom: 0;
+      width: 100%;
+      background: #020617;
+      display: flex;
+      justify-content: space-around;
+      padding: 10px 0;
+      border-top: 1px solid #1e293b;
+    }
+
+    .nav div {
+      text-align: center;
+      font-size: 12px;
+      opacity: 0.6;
+      cursor: pointer;
+    }
+
+    .nav .active {
+      color: #22c55e;
+      opacity: 1;
+    }
+
+    .hidden {
+      display: none;
+    }
+
+    .post {
+      border-bottom: 1px solid #1e293b;
+      padding: 10px 0;
+    }
+
+    .avatar {
+      width: 70px;
+      height: 70px;
+      border-radius: 50%;
+    }
+
+    .section-title {
+      font-size: 18px;
+      margin-bottom: 10px;
+    }
+  </style>
+</head>
+
+<body>
+
+<!-- TOP -->
+<div class="topbar">
+  <div>TalentHub</div>
+  <div class="earn">Earn (0 TON)</div>
+</div>
+
+<!-- JOBS -->
+<div class="container" id="jobs"></div>
+
+<!-- FEED -->
+<div class="container hidden" id="feed">
+  <div class="section-title">Tunx</div>
+
+  <div class="card">
+    <strong>@web3startup</strong><br>
+    Hiring frontend developer for DeFi product<br>
+    <small>2h ago</small>
+  </div>
+
+  <div class="card">
+    <strong>@builderdao</strong><br>
+    Looking for community manager<br>
+    <small>5h ago</small>
+  </div>
+
+  <div class="card">
+    <strong>@nftlabs</strong><br>
+    Hiring designers for NFT project<br>
+    <small>1d ago</small>
+  </div>
+</div>
+
+<!-- AI -->
+<div class="container hidden" id="ai">
+  <div class="section-title">AI Matching</div>
+
+  <input id="aiInput" placeholder="Search jobs or talent">
+  <button onclick="aiSearch()">Search</button>
+
+  <div id="aiRes" class="card"></div>
+</div>
+
+<!-- TALENT -->
+<div class="container hidden" id="pool">
+  <div class="section-title">Talent Pool</div>
+
+  <div class="card" onclick="openTalent('dev')">Developers</div>
+  <div class="card" onclick="openTalent('marketing')">Marketing</div>
+  <div class="card" onclick="openTalent('community')">Community</div>
+
+  <div id="talentList"></div>
+</div>
+
+<!-- PROFILE -->
+<div class="container hidden" id="profile">
+  <div class="section-title">Profile</div>
+
+  <img id="avatar" class="avatar" src="https://via.placeholder.com/80"><br><br>
+
+  <input id="name" placeholder="Name">
+  <input id="skills" placeholder="Skills">
+  <textarea id="exp" placeholder="Experience"></textarea>
+
+  <input type="file" onchange="uploadPhoto(event)">
+  <button onclick="saveProfile()">Save</button>
+</div>
+
+<!-- NAV -->
+<div class="nav">
+  <div class="active" onclick="tab('jobs', this)">Jobs</div>
+  <div onclick="tab('feed', this)">Tunx</div>
+  <div onclick="tab('ai', this)">AI</div>
+  <div onclick="tab('pool', this)">Talent</div>
+  <div onclick="tab('profile', this)">Profile</div>
+</div>
+
+<script>
+// NAVIGATION
+function tab(id, el) {
+  ['jobs','feed','ai','pool','profile'].forEach(x => {
+    document.getElementById(x).classList.add('hidden');
+  });
+
+  document.getElementById(id).classList.remove('hidden');
+
+  document.querySelectorAll('.nav div').forEach(x => x.classList.remove('active'));
+  el.classList.add('active');
+}
+
+// TELEGRAM USER
+const tg = window.Telegram.WebApp;
+if (tg.initDataUnsafe?.user) {
+  document.getElementById("name").value = tg.initDataUnsafe.user.first_name;
+}
+
+// JOB LIST
+const jobs = [
+{role:"Frontend Developer", company:"Info", type:"Remote"},
+{role:"Community Manager", company:"Tube DAO", type:"Remote"},
+{role:"Backend Developer", company:"Web3 Labs", type:"Full-time"},
+{role:"Marketing Lead", company:"ChainX", type:"Remote"},
+{role:"Solidity Developer", company:"DeFi Corp", type:"Contract"},
+{role:"UI Designer", company:"NFT Labs", type:"Remote"},
+{role:"Blockchain Engineer", company:"CryptoX", type:"Full-time"},
+];
+
+let html = "";
+jobs.forEach(j => {
+  html += `
+  <div class="card">
+    <div class="job-title">${j.role}</div>
+    <div class="company">${j.company}</div>
+    <div>${j.type}</div>
+    <button>Apply</button>
+  </div>`;
+});
+
+document.getElementById("jobs").innerHTML = html;
+
+// AI DEMO
+function aiSearch() {
+  let q = document.getElementById("aiInput").value;
+  document.getElementById("aiRes").innerHTML =
+    "Best match for: " + q + "<br>Match Score: 92%";
+}
+
+// TALENT
+function openTalent(type) {
+  let data = "";
+
+  if(type === "dev") {
+    data = `
+    <div class="card">Rahul - Developer - Available</div>
+    <div class="card">Ankit - Developer - Busy</div>`;
+  }
+
+  if(type === "marketing") {
+    data = `<div class="card">Priya - Marketing - Available</div>`;
+  }
+
+  if(type === "community") {
+    data = `<div class="card">Aman - Community - Available</div>`;
+  }
+
+  document.getElementById("talentList").innerHTML = data;
+}
+
+// PROFILE PHOTO
+function uploadPhoto(e) {
+  const file = e.target.files[0];
+  const reader = new FileReader();
+
+  reader.onload = function() {
+    document.getElementById("avatar").src = reader.result;
+  };
+
+  reader.readAsDataURL(file);
+}
+
+// SAVE PROFILE
+function saveProfile() {
+  alert("Profile saved");
+}
+</script>
+
+</body>
+</html>
